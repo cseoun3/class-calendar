@@ -75,8 +75,9 @@
     .notice-bar { font-size: 0.8rem; color: #475569; background: #f1f5f9; padding: 8px 12px; border-radius: 8px; margin-bottom: 12px; }
     .modal-backdrop {
       position: fixed; inset: 0; background: rgba(15, 23, 42, 0.45);
-      display: flex; align-items: center; justify-content: center; padding: 16px; z-index: 50;
+      display: none; align-items: center; justify-content: center; padding: 16px; z-index: 50;
     }
+    .modal-backdrop.open { display: flex; }
     .modal-box { background: #fff; border-radius: 14px; padding: 20px; width: 100%; max-width: 520px; max-height: 85vh; overflow-y: auto; }
   </style>
 </head>
@@ -177,11 +178,11 @@
 </div>
 
 <!-- 관리자 권한 모달 -->
-<div class="modal-backdrop hidden" id="adminModal">
+<div class="modal-backdrop" id="adminModal" onclick="handleBackdropClick(event)">
   <div class="modal-box">
     <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
       <h3>학생·관리자 권한 관리 (최대 3명)</h3>
-      <button class="secondary" onclick="closeAdminModal()">닫기</button>
+      <button class="secondary" type="button" onclick="closeAdminModal()">닫기</button>
     </div>
     <p class="sub" id="adminCountText"></p>
     <div id="studentList"></div>
@@ -262,7 +263,7 @@
         `Firebase 실시간 동기화 연결됨 (방 코드: ${roomCode})`;
       if (currentUser) {
         renderAll();
-        if (!document.getElementById("adminModal").classList.contains("hidden")) {
+        if (document.getElementById("adminModal").classList.contains("open")) {
           renderAdminModal();
         }
       }
@@ -314,8 +315,9 @@
         return;
       }
 
+      const isFirstUser = data.ownerNum === null && Object.keys(data.users).length === 0;
       data.users[num] = { num, name, pw };
-      if (data.ownerNum === null) {
+      if (isFirstUser) {
         data.ownerNum = num;
         if (!data.admins.includes(num)) data.admins.push(num);
       }
@@ -361,6 +363,7 @@
   }
 
   function handleLogout() {
+    closeAdminModal();
     unsubscribeRoom();
     currentUser = null;
     roomCache = { ownerNum: null, admins: [], users: {}, events: [] };
@@ -515,12 +518,18 @@
   async function openAdminModal() {
     roomCache = await loadRoom(currentUser.room);
     if (!isOwner(roomCache)) return;
-    document.getElementById("adminModal").classList.remove("hidden");
+    document.getElementById("adminModal").classList.add("open");
     renderAdminModal();
   }
 
   function closeAdminModal() {
-    document.getElementById("adminModal").classList.add("hidden");
+    document.getElementById("adminModal").classList.remove("open");
+  }
+
+  function handleBackdropClick(event) {
+    if (event.target && event.target.id === "adminModal") {
+      closeAdminModal();
+    }
   }
 
   function renderAdminModal() {
